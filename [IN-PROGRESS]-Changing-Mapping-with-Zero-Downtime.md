@@ -5,16 +5,36 @@ At some point, you might want to change the mapping of an existing index. As you
 * Create an alias for the new index with the same name as the initial index.
 * Drop the initial index.
 
-Elastic Migrations package has everything you need to change an index mapping with zero downtime. Let's say we have an index `books` with a text field `title`, which we want to alter to `keyword`:
+Let's see how this can be done with [Elastic Migrations](https://github.com/babenkoivan/elastic-migrations) and [Elastic Scout Driver](https://github.com/babenkoivan/elastic-scout-driver). Imagine, that we want to alter a text field `title` of the index `books` to a keyword type. The first thing we need to do is to prepare our `Book` model:
 
-* Create a migration file.
-```bash
+```php
+class Book extends Model
+{
+    use Searchable;
+    
+    public static $searchableAs;
+
+    public function searchableAs()
+    {
+        return config('scout.prefix') . (self::$searchableAs ?? $this->getTable());
+    }
+}
+```
+
+This step is necessary to be able to switch the index on the fly. You can extract this functionality in a trait or use a different approach to achive the same result.
+
+Next step is to create a migration file:
+
+```php
 php artisan elastic:make:migration zero_downtime
 ```
-* Create a new index in the `up` method.
+
+By following the procedure, we begin the process by creating a new `books_v2` index in the `up` method:
+
 ```php
 Index::create('books_v2', static function (Mapping $mapping, Settings $settings) {
     $mapping->keyword('title');
 });
 ```
-* ...
+
+// todo
