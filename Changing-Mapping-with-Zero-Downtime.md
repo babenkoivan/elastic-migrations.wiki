@@ -1,9 +1,9 @@
 At some point, you might want to change the mapping of an existing index. As you probably already know, it's not possible to modify an existing field type, you can only add a new field. This problem is usually solved in few steps:
 
 1. Create a new index with the desired mapping.
-2. Import the data in the new index.
-3. Create an alias for the new index with the same name as the initial index.
-4. Drop the initial index.
+2. Import the data to the new index.
+3. Create an alias for the new index with the same name as the old index.
+4. Drop the old index.
 
 Let's see how this can be done with [Elastic Migrations](https://github.com/babenkoivan/elastic-migrations) and [Elastic Scout Driver Plus](https://github.com/babenkoivan/elastic-scout-driver-plus). Imagine, that we want to alter a text field `title` of the index `books` to a keyword type. The first thing we need to do is to prepare our `Book` model:
 
@@ -21,7 +21,7 @@ class Book extends Model
 }
 ```
 
-This step is necessary to be able to switch the index on the fly. You can extract this functionality in a trait or use a different, more eloquent way, to achieve the same result.
+This step is necessary to be able to switch the index on the fly. You can extract this functionality in a trait or use a different, more eloquent way to achieve the same result.
 
 The second and the last preparation we need to do is to create a migration file:
 
@@ -41,7 +41,7 @@ public function up(): void
 }
 ```
 
-Then we need to import the data in the new index:
+Then we need to import the data to the new index:
 
 ```php
 public function up(): void
@@ -57,7 +57,9 @@ public function up(): void
 }
 ```
 
-Note that we switched the searchable index to `books_v2`, if we wouldn't do that, then models would be reindexed to the initial `books` index. If scout queues are enabled, then we can't proceed to the next step until all models are reindexed:
+Note that we switched the searchable index to `books_v2`. If we wouldn't do that, then models would be reindexed to the old `books` index. 
+
+If scout queues are enabled, then we can't proceed to the next step until all models are reindexed:
 
 ```php
 public function up(): void
@@ -68,13 +70,13 @@ public function up(): void
     });
 
     // step 2
-    // memorize the number of documents in the initial index
+    // memorize the number of documents in the old index
     $targetCount = Book::matchAllSearch()->size(0)->execute()->total();
 
     Book::$searchableAs = 'books_v2';
     Book::makeAllSearchable();
 
-    // wait until all documents are reindexed
+    // wait until all documents are reindexed to the new index
     while (true) {
         $currentCount = Book::matchAllSearch()->size(0)->execute()->total();
         
@@ -100,13 +102,13 @@ public function up(): void
     });
 
     // step 2
-    // memorize the number of documents in the initial index
+    // memorize the number of documents in the old index
     $targetCount = Book::matchAllSearch()->size(0)->execute()->total();
 
     Book::$searchableAs = 'books_v2';
     Book::makeAllSearchable();
 
-    // wait until all documents are reindexed
+    // wait until all documents are reindexed to the new index
     while (true) {
         $currentCount = Book::matchAllSearch()->size(0)->execute()->total();
         
@@ -125,4 +127,4 @@ public function up(): void
 }
 ```
 
-Please, note that zero-downtime migration is not a trivial process and you might need to adjust it for your project. Consider this guide as a reference and not a direct solution.
+Please note, that zero-downtime migration is not a trivial process and you might need to adjust some steps in your project. Use this guide as a reference only.
